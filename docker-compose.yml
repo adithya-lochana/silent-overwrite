@@ -61,6 +61,26 @@ services:
       db:
         condition: service_healthy
 
+  # Browser scenarios with two windows (Playwright), against the running stack.
+  # Run with: docker compose --profile e2e run --rm e2e
+  e2e:
+    profiles: ["e2e"]
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    working_dir: /app
+    init: true
+    ipc: host
+    volumes:
+      - ./web:/app
+      - e2e-modules:/app/node_modules
+    environment:
+      # Forward localhost:5173 and localhost:3000 to the web and api services,
+      # so the browser sees the same origins as a user does.
+      E2E_FORWARD: "1"
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      - web
+      - api
+
   # Race: concurrent writers against one strategy. Use race/run.mjs, or:
   # STRATEGY=app-compare docker compose --profile race run --rm race
   race:
@@ -81,3 +101,4 @@ services:
 
 volumes:
   api-test-modules:
+  e2e-modules:
