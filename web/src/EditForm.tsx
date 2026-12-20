@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useId, useState } from 'react';
 import { ApiError, getTicket, LoadedTicket, saveTicket, Ticket, TicketFields } from './api';
+import { ConflictView, differingFields } from './ConflictView';
 import type { User } from './settings';
 
 const STATUSES = ['open', 'in-progress', 'closed'];
@@ -11,6 +12,18 @@ function fieldsOf(ticket: Ticket): TicketFields {
   return { title, description, status, priority, assignee };
 }
 
+/** The base for a form that starts from the server's current ticket. */
+function baseFrom(current: Ticket): LoadedTicket {
+  return { ticket: current, etag: `"${current.version}"` };
+}
+
+/** The current ticket from a refused save (409 or 412), if that is what the error is. */
+function conflictOf(error: unknown): { status: number; current: Ticket } | null {
+  if (!(error instanceof ApiError) || (error.status !== 409 && error.status !== 412)) return null;
+  const current = (error.body as { current?: Ticket } | undefined)?.current;
+  return current ? { status: error.status, current } : null;
+}
+
 interface EditFormProps {
   ticketId: number;
   strategy: string;
@@ -18,11 +31,16 @@ interface EditFormProps {
   onClose: () => void;
 }
 
+interface SaveCall {
+  fields: TicketFields;
+  base: LoadedTicket;
+}
+
 /**
  * Edits one ticket. The version (and ETag) the form saves against is copied
- * once, when editing starts, and changes only after this form saves. The live
- * query below keeps refetching (for example when the window regains focus), but
- * its newer version never leaks into the form's save.
+ * once, when editing starts, and changes only after this form saves or the user
+ * resolves a conflict. The live query below keeps refetching (for example when
+ * the window regains focus), but its newer version never leaks into the save.
  */
 export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
   const queryClient = useQueryClient();
@@ -34,6 +52,7 @@ export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
   // What the form is based on: captured at edit start.
   const [base, setBase] = useState<LoadedTicket | null>(null);
   const [draft, setDraft] = useState<TicketFields | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Wait for a fetch made by this form: a cached copy from an earlier edit may be old.
   useEffect(() => {
@@ -43,14 +62,22 @@ export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
     }
   }, [base, live.data, live.isFetchedAfterMount]);
 
+  // Mutations are not retried (TanStack Query's default, kept): a refused save
+  // waits for the user's choice in the conflict view.
   const save = useMutation({
-    mutationFn: (fields: TicketFields) =>
-      saveTicket({ id: ticketId, strategy, fields, version: base!.ticket.version, etag: base!.etag }),
+    mutationFn: ({ fields, base }: SaveCall) =>
+      saveTicket({ id: ticketId, strategy, fields, version: base.ticket.version, etag: base.etag }),
     onSuccess: (saved) => {
       setBase(saved);
       setDraft(fieldsOf(saved.ticket));
+      setNotice(`Saved. The ticket is now at version ${saved.ticket.version}.`);
       queryClient.setQueryData(['ticket', ticketId], saved);
       void queryClient.invalidateQueries({ queryKey: ['tickets'] });
+    },
+    onError: (error) => {
+      // Keep the typed input; show the server's current ticket in the live query too.
+      const conflict = conflictOf(error);
+      if (conflict) queryClient.setQueryData(['ticket', ticketId], baseFrom(conflict.current));
     },
   });
 
@@ -58,12 +85,35 @@ export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
     return live.isError ? <p role="alert">Could not load ticket {ticketId}.</p> : <p>Loading ticket…</p>;
   }
 
+  const conflict = save.isError ? conflictOf(save.error) : null;
+
   const set = (field: keyof TicketFields) => (e: { target: { value: string } }) =>
     setDraft({ ...draft, [field]: e.target.value });
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    save.mutate(draft);
+    setNotice(null);
+    save.mutate({ fields: draft, base });
+  };
+
+  /** Reapply only the fields this user changed, on top of the current ticket. */
+  const keepMine = (current: Ticket) => {
+    const mine = differingFields(draft, fieldsOf(base.ticket));
+    const merged = { ...fieldsOf(current) };
+    for (const key of mine) merged[key] = draft[key];
+    const newBase = baseFrom(current);
+    setBase(newBase);
+    setDraft(merged);
+    setNotice(null);
+    save.mutate({ fields: merged, base: newBase });
+  };
+
+  /** Drop this user's changes and continue from the current ticket. */
+  const takeTheirs = (current: Ticket) => {
+    setBase(baseFrom(current));
+    setDraft(fieldsOf(current));
+    save.reset();
+    setNotice(`Your changes were dropped. The form now shows version ${current.version}.`);
   };
 
   const serverVersion = live.data?.ticket.version;
@@ -111,7 +161,8 @@ export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
         </label>
 
         <div className="actions">
-          <button type="submit" disabled={save.isPending}>
+          {/* While a conflict is open, saving again would only repeat the refused save. */}
+          <button type="submit" disabled={save.isPending || conflict !== null}>
             Save
           </button>
           <button type="button" onClick={onClose}>
@@ -120,8 +171,18 @@ export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
         </div>
       </form>
 
-      {save.isSuccess && <p role="status">Saved. The ticket is now at version {base.ticket.version}.</p>}
-      {save.isError && (
+      {conflict && (
+        <ConflictView
+          mine={draft}
+          current={conflict.current}
+          status={conflict.status}
+          busy={save.isPending}
+          onKeepMine={() => keepMine(conflict.current)}
+          onTakeTheirs={() => takeTheirs(conflict.current)}
+        />
+      )}
+      {notice && !conflict && <p role="status">{notice}</p>}
+      {save.isError && !conflict && (
         <p role="alert">
           Save failed
           {save.error instanceof ApiError ? ` (${save.error.status})` : ''}.
