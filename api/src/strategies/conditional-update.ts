@@ -44,11 +44,18 @@ export async function refuseStaleSave(
 ): Promise<never> {
   const current = await tickets.findOneBy({ id });
   if (!current) throw new NotFoundException(`ticket ${id} not found`);
+  throw staleSaveError(current, status);
+}
 
+/** The 409 or 412 response for a stale save, carrying the current ticket. */
+export function staleSaveError(
+  current: Ticket,
+  status: HttpStatus.CONFLICT | HttpStatus.PRECONDITION_FAILED,
+): HttpException {
   const body = {
     statusCode: status,
-    message: `ticket ${id} was changed by someone else; it is now at version ${current.version}`,
+    message: `ticket ${current.id} was changed by someone else; it is now at version ${current.version}`,
     current,
   };
-  throw status === HttpStatus.CONFLICT ? new ConflictException(body) : new HttpException(body, status);
+  return status === HttpStatus.CONFLICT ? new ConflictException(body) : new HttpException(body, status);
 }

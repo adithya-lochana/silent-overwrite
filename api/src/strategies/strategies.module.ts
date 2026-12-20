@@ -1,13 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Ticket } from '../records/ticket.entity';
+import { AppCompareStrategy } from './app-compare.strategy';
 import { Conditional409Strategy } from './conditional-409.strategy';
 import { LastWriteWinsStrategy } from './last-write-wins.strategy';
 import { SAVE_STRATEGIES, SaveStrategy } from './save-strategy';
 import { StrategyRegistry } from './strategy-registry';
 
 /** Every strategy, in the order the UI lists them. Add a new strategy here. */
-const strategies = [LastWriteWinsStrategy, Conditional409Strategy];
+const strategies = [LastWriteWinsStrategy, AppCompareStrategy, Conditional409Strategy];
 
 @Module({
   imports: [TypeOrmModule.forFeature([Ticket])],
