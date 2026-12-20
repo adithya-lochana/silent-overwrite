@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Ticket, TicketFields } from './api';
 
 export const FIELDS: Array<{ key: keyof TicketFields; label: string }> = [
@@ -40,57 +43,63 @@ export function ConflictView({ mine, current, status, busy, onKeepMine, onTakeTh
   useEffect(() => headingRef.current?.focus(), [current.version]);
 
   return (
-    <section className="conflict" aria-labelledby={headingId}>
-      <div role="alert">
-        <h3 id={headingId} ref={headingRef} tabIndex={-1}>
-          Someone else saved this ticket first
-        </h3>
-        <p>
-          Your save was refused ({status}) because the ticket is now at version {current.version}. Your changes are
-          still in the form. Choose what to do:
-        </p>
+    <section
+      className="conflict rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+      aria-labelledby={headingId}
+    >
+      <div role="alert" className="flex gap-3">
+        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden="true" />
+        <div>
+          <h3 id={headingId} ref={headingRef} tabIndex={-1} className="font-semibold outline-none">
+            Someone else saved this ticket first
+          </h3>
+          <p className="text-sm">
+            Your save was refused ({status}) because the ticket is now at version {current.version}. Your changes are
+            still in the form. Choose what to do:
+          </p>
+        </div>
       </div>
 
-      <div className="actions">
-        <button type="button" onClick={onKeepMine} disabled={busy}>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" onClick={onKeepMine} disabled={busy}>
           Keep mine
-        </button>
-        <button type="button" onClick={onTakeTheirs} disabled={busy}>
+        </Button>
+        <Button type="button" variant="outline" onClick={onTakeTheirs} disabled={busy}>
           Take theirs
-        </button>
-        <button type="button" onClick={() => setComparing(!comparing)} aria-expanded={comparing}>
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setComparing(!comparing)} aria-expanded={comparing}>
           {comparing ? 'Hide comparison' : 'Compare side by side'}
-        </button>
+        </Button>
       </div>
-      <p className="hint">
+      <p className="mt-2 text-xs text-amber-800">
         Keep mine reapplies your changes on top of version {current.version}. Take theirs drops your changes.
       </p>
 
       {comparing && (
-        <table className="compare">
-          <caption>Fields that differ</caption>
-          <thead>
-            <tr>
-              <th scope="col">Field</th>
-              <th scope="col">Yours</th>
-              <th scope="col">Theirs (version {current.version})</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="compare mt-3 rounded-lg bg-background">
+          <TableCaption className="caption-top text-left">Fields that differ</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Field</TableHead>
+              <TableHead scope="col">Yours</TableHead>
+              <TableHead scope="col">Theirs (version {current.version})</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {changed.length === 0 && (
-              <tr>
-                <td colSpan={3}>No field differs: your form matches the current ticket.</td>
-              </tr>
+              <TableRow>
+                <TableCell colSpan={3}>No field differs: your form matches the current ticket.</TableCell>
+              </TableRow>
             )}
             {FIELDS.filter((f) => changed.includes(f.key)).map((f) => (
-              <tr key={f.key}>
-                <th scope="row">{f.label}</th>
-                <td>{mine[f.key] || '—'}</td>
-                <td>{current[f.key] || '—'}</td>
-              </tr>
+              <TableRow key={f.key}>
+                <TableHead scope="row">{f.label}</TableHead>
+                <TableCell>{mine[f.key] || '—'}</TableCell>
+                <TableCell>{current[f.key] || '—'}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </section>
   );

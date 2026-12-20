@@ -33,10 +33,13 @@ describe('App skeleton', () => {
     stubFetch((url) => (url.pathname === '/strategies' ? { body: strategies } : { body: [] }));
     renderApp();
 
-    const picker = screen.getByLabelText(/save strategy/i);
-    await screen.findByRole('option', { name: 'last-write-wins' });
-    expect(picker).toHaveValue('conditional-409');
+    const picker = screen.getByRole('radiogroup', { name: /save strategy/i });
+    await within(picker).findByRole('radio', { name: 'last-write-wins' });
+    expect(within(picker).getByRole('radio', { name: 'conditional-409' })).toBeChecked();
     expect(screen.getByText(/checked inside the UPDATE/)).toBeInTheDocument();
+
+    await userEvent.click(within(picker).getByRole('radio', { name: 'last-write-wins' }));
+    expect(window.location.search).toContain('strategy=last-write-wins');
   });
 
   it('takes user and strategy from the address bar and keeps them there', async () => {
@@ -44,9 +47,9 @@ describe('App skeleton', () => {
     stubFetch((url) => (url.pathname === '/strategies' ? { body: strategies } : { body: [] }));
     renderApp();
 
-    await screen.findByRole('option', { name: 'last-write-wins' });
+    const option = await screen.findByRole('radio', { name: 'last-write-wins' });
     expect(screen.getByLabelText(/editing as/i)).toHaveValue('Ben');
-    expect(screen.getByLabelText(/save strategy/i)).toHaveValue('last-write-wins');
+    expect(option).toBeChecked();
 
     await userEvent.selectOptions(screen.getByLabelText(/editing as/i), 'Ana');
     expect(window.location.search).toContain('user=Ana');
@@ -84,7 +87,7 @@ describe('refetch trap toggle', () => {
     stubFetch((url) => (url.pathname === '/strategies' ? { body: strategies } : { body: [] }));
     renderApp();
 
-    const toggle = screen.getByRole('checkbox', { name: /refetch trap/i });
+    const toggle = screen.getByRole('switch', { name: /refetch trap/i });
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
     expect(window.location.search).toContain('trap=on');

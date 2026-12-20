@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useId, useState } from 'react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError, getTicket, LoadedTicket, saveTicket, Ticket, TicketFields } from './api';
 import { ConflictView, differingFields } from './ConflictView';
 import type { User } from './settings';
@@ -126,83 +133,96 @@ export function EditForm({ ticketId, strategy, user, refetchTrap = false, onClos
   };
 
   const serverVersion = live.data?.ticket.version;
+  const fieldId = (name: string) => `${headingId}-${name}`;
 
   return (
-    <section className="edit" aria-labelledby={headingId}>
-      <h2 id={headingId}>
-        Ticket {ticketId} — {user} is editing
-      </h2>
-      <p className="versions">
-        <span data-testid="form-version">Form is based on version {base.ticket.version}</span>
-        {serverVersion !== undefined && serverVersion !== base.ticket.version && (
-          <span className="newer"> · the server now has version {serverVersion}</span>
-        )}
-      </p>
-      {refetchTrap && (
-        <p className="trap-warning" data-testid="trap-warning">
-          Refetch trap is on: Save will send the version from the latest background refetch
-          {serverVersion !== undefined ? ` (version ${serverVersion})` : ''}, not the one this form started from.
-        </p>
-      )}
-
-      <form onSubmit={onSubmit}>
-        <label>
-          Title
-          <input value={draft.title} onChange={set('title')} required />
-        </label>
-        <label>
-          Description
-          <textarea value={draft.description} onChange={set('description')} rows={3} />
-        </label>
-        <label>
-          Status
-          <select value={draft.status} onChange={set('status')}>
-            {STATUSES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Priority
-          <select value={draft.priority} onChange={set('priority')}>
-            {PRIORITIES.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Assignee
-          <input value={draft.assignee} onChange={set('assignee')} />
-        </label>
-
-        <div className="actions">
-          {/* While a conflict is open, saving again would only repeat the refused save. */}
-          <button type="submit" disabled={save.isPending || conflict !== null}>
-            Save
-          </button>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
+    <section className="edit flex flex-col gap-4" aria-labelledby={headingId}>
+      <header className="flex flex-col gap-1 pr-6">
+        <h2 id={headingId} className="text-base font-semibold">
+          Ticket {ticketId} — {user} is editing
+        </h2>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span data-testid="form-version">Form is based on version {base.ticket.version}</span>
+          {serverVersion !== undefined && serverVersion !== base.ticket.version && (
+            <Badge variant="outline" className="border-amber-500 text-amber-700">
+              the server now has version {serverVersion}
+            </Badge>
+          )}
         </div>
-      </form>
+      </header>
+        {refetchTrap && (
+          <Alert variant="destructive" data-testid="trap-warning">
+            <AlertDescription>
+              Refetch trap is on: Save will send the version from the latest background refetch
+              {serverVersion !== undefined ? ` (version ${serverVersion})` : ''}, not the one this form started from.
+            </AlertDescription>
+          </Alert>
+        )}
 
-      {conflict && (
-        <ConflictView
-          mine={draft}
-          current={conflict.current}
-          status={conflict.status}
-          busy={save.isPending}
-          onKeepMine={() => keepMine(conflict.current)}
-          onTakeTheirs={() => takeTheirs(conflict.current)}
-        />
-      )}
-      {notice && !conflict && <p role="status">{notice}</p>}
-      {save.isError && !conflict && (
-        <p role="alert">
-          Save failed
-          {save.error instanceof ApiError ? ` (${save.error.status})` : ''}.
-        </p>
-      )}
+        <form onSubmit={onSubmit} className="grid gap-4">
+          <div className="grid gap-1.5">
+            <Label htmlFor={fieldId('title')}>Title</Label>
+            <Input id={fieldId('title')} value={draft.title} onChange={set('title')} required />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={fieldId('description')}>Description</Label>
+            <Textarea id={fieldId('description')} value={draft.description} onChange={set('description')} rows={3} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor={fieldId('status')}>Status</Label>
+              <NativeSelect id={fieldId('status')} value={draft.status} onChange={set('status')} className="w-full">
+                {STATUSES.map((s) => (
+                  <NativeSelectOption key={s}>{s}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={fieldId('priority')}>Priority</Label>
+              <NativeSelect id={fieldId('priority')} value={draft.priority} onChange={set('priority')} className="w-full">
+                {PRIORITIES.map((p) => (
+                  <NativeSelectOption key={p}>{p}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={fieldId('assignee')}>Assignee</Label>
+            <Input id={fieldId('assignee')} value={draft.assignee} onChange={set('assignee')} />
+          </div>
+
+          <div className="flex gap-2">
+            {/* While a conflict is open, saving again would only repeat the refused save. */}
+            <Button type="submit" disabled={save.isPending || conflict !== null}>
+              Save
+            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </form>
+
+        {conflict && (
+          <ConflictView
+            mine={draft}
+            current={conflict.current}
+            status={conflict.status}
+            busy={save.isPending}
+            onKeepMine={() => keepMine(conflict.current)}
+            onTakeTheirs={() => takeTheirs(conflict.current)}
+          />
+        )}
+        {notice && !conflict && (
+          <p role="status" className="text-sm text-emerald-700">
+            {notice}
+          </p>
+        )}
+        {save.isError && !conflict && (
+          <p role="alert" className="text-sm text-destructive">
+            Save failed
+            {save.error instanceof ApiError ? ` (${save.error.status})` : ''}.
+          </p>
+        )}
     </section>
   );
 }

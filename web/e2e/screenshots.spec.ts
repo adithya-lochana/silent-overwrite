@@ -51,7 +51,7 @@ test('conflict view with conditional-409', async ({ browser }) => {
   await ben.page.getByLabel('Priority').selectOption('urgent');
   await save(ben);
   await ben.page.getByRole('button', { name: 'Compare side by side' }).click();
-  const edit = ben.page.locator('section.edit');
+  const edit = ben.page.locator('.edit');
   await expect(edit.getByRole('table', { name: /fields that differ/i })).toBeVisible();
   await edit.screenshot({ path: `${dir}/03-conflict-view.png` });
 });
@@ -69,5 +69,5 @@ test('refetch trap', async ({ browser }) => {
 
   await refocus(ben);
   await expect(ben.page.getByText(/the server now has version 2/)).toBeVisible();
-  await ben.page.locator('section.edit').screenshot({ path: `${dir}/04-refetch-trap.png` });
+  await ben.page.locator('.edit').screenshot({ path: `${dir}/04-refetch-trap.png` });
 });
