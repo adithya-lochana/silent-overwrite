@@ -148,3 +148,10 @@ td {
   font-weight: 600;
   padding: 0.25rem 0;
 }
+
+.trap-warning {
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid #b91c1c;
+  background: #fef2f2;
+  font-size: 0.9rem;
+}

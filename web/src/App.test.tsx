@@ -78,3 +78,15 @@ describe('App skeleton', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load tickets/i);
   });
 });
+
+describe('refetch trap toggle', () => {
+  it('is off by default and kept in the address bar when switched on', async () => {
+    stubFetch((url) => (url.pathname === '/strategies' ? { body: strategies } : { body: [] }));
+    renderApp();
+
+    const toggle = screen.getByRole('checkbox', { name: /refetch trap/i });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    expect(window.location.search).toContain('trap=on');
+  });
+});

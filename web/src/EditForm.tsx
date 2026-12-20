@@ -28,6 +28,13 @@ interface EditFormProps {
   ticketId: number;
   strategy: string;
   user: User;
+  /**
+   * The bug this demo shows: take the version from the live query at save time.
+   * That query refetches in the background (on window focus, for example), so it
+   * may already hold the other person's newer version. The save then passes the
+   * server's check, and the other person's change is overwritten.
+   */
+  refetchTrap?: boolean;
   onClose: () => void;
 }
 
@@ -42,7 +49,7 @@ interface SaveCall {
  * resolves a conflict. The live query below keeps refetching (for example when
  * the window regains focus), but its newer version never leaks into the save.
  */
-export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
+export function EditForm({ ticketId, strategy, user, refetchTrap = false, onClose }: EditFormProps) {
   const queryClient = useQueryClient();
   const headingId = useId();
 
@@ -93,7 +100,9 @@ export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     setNotice(null);
-    save.mutate({ fields: draft, base });
+    // Trap on: whatever the background refetch last loaded. Trap off: the edit-start base.
+    const versionSource = refetchTrap && live.data ? live.data : base;
+    save.mutate({ fields: draft, base: versionSource });
   };
 
   /** Reapply only the fields this user changed, on top of the current ticket. */
@@ -129,6 +138,12 @@ export function EditForm({ ticketId, strategy, user, onClose }: EditFormProps) {
           <span className="newer"> · the server now has version {serverVersion}</span>
         )}
       </p>
+      {refetchTrap && (
+        <p className="trap-warning" data-testid="trap-warning">
+          Refetch trap is on: Save will send the version from the latest background refetch
+          {serverVersion !== undefined ? ` (version ${serverVersion})` : ''}, not the one this form started from.
+        </p>
+      )}
 
       <form onSubmit={onSubmit}>
         <label>

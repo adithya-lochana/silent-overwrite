@@ -12,6 +12,8 @@ export const DEFAULT_STRATEGY = 'conditional-409';
 export interface Settings {
   user: User;
   strategy: string;
+  /** The refetch trap: the form reads the version from the live query at save time. */
+  refetchTrap: boolean;
 }
 
 export function readSettings(search: string = window.location.search): Settings {
@@ -20,6 +22,7 @@ export function readSettings(search: string = window.location.search): Settings 
   return {
     user: (USERS as readonly string[]).includes(user ?? '') ? (user as User) : USERS[0],
     strategy: params.get('strategy') || DEFAULT_STRATEGY,
+    refetchTrap: params.get('trap') === 'on',
   };
 }
 
@@ -27,5 +30,7 @@ export function writeSettings(settings: Settings): void {
   const params = new URLSearchParams(window.location.search);
   params.set('user', settings.user);
   params.set('strategy', settings.strategy);
+  if (settings.refetchTrap) params.set('trap', 'on');
+  else params.delete('trap');
   window.history.replaceState(null, '', `${window.location.pathname}?${params}`);
 }

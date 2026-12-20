@@ -57,6 +57,15 @@ export function App() {
           </select>
         </label>
 
+        <label className="trap">
+          <input
+            type="checkbox"
+            checked={settings.refetchTrap}
+            onChange={(e) => setSettings({ ...settings, refetchTrap: e.target.checked })}
+          />{' '}
+          Refetch trap
+        </label>
+
         <button type="button" onClick={() => reset.mutate()} disabled={reset.isPending}>
           Reset tickets
         </button>
@@ -109,6 +118,7 @@ export function App() {
           ticketId={editingId}
           strategy={settings.strategy}
           user={settings.user}
+          refetchTrap={settings.refetchTrap}
           onClose={() => setEditingId(null)}
         />
       )}
