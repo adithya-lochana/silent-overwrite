@@ -52,12 +52,14 @@ You need Docker. To run the race and the web unit tests on your machine, you als
 docker compose up -d --build
 ```
 
-Open two windows, one for each person:
+Open http://localhost:5173. The page shows two browsers side by side, Ana's and Ben's. Each has its own cache and its own queries, so a save in one doesn't reach the other until that person reloads.
 
-- http://localhost:5173/?user=Ana
-- http://localhost:5173/?user=Ben
+1. Pick a strategy at the top. The card below it shows the SQL the save runs and whether it protects saves.
+2. Click **Open ticket 1 as Ana** and **Open ticket 1 as Ben**.
+3. Change a different field in each browser, and save Ana first, then Ben.
+4. Read the result below the browsers. **Stored on the server** shows what the database now holds, and marks each field that changed with its old value. The **verdict** says whether a change was lost. The **timeline** lists every save with the version it sent and the answer it got.
 
-Pick a strategy at the top, click **Edit** on the same ticket in both windows, change a different field in each, and save Ana first.
+**Reset tickets** in the header starts again. To use two real browser windows instead, open http://localhost:5173/?user=Ana and http://localhost:5173/?user=Ben (each browser panel also has an **Open in own window** link).
 
 | Service | Address |
 |---|---|
@@ -67,19 +69,19 @@ Pick a strategy at the top, click **Edit** on the same ticket in both windows, c
 
 The web app and the API run on different origins on purpose, so the browser applies CORS just as it would in a real deployment.
 
-![Ticket list with the user picker, strategy picker, refetch trap toggle and reset button](docs/screenshots/01-ticket-list.png)
+![First screen: the strategy picker with the card for conditional-409, the refetch trap switch, and Ana's and Ben's browsers side by side](docs/screenshots/01-split-view.png)
 
 ## Walkthrough
 
-Every scenario below is also an automated browser test with two separate browser contexts: [web/e2e/two-windows.spec.ts](web/e2e/two-windows.spec.ts).
+Every scenario below can be run in the split view, and is also an automated browser test: in the split view ([web/e2e/split-view.spec.ts](web/e2e/split-view.spec.ts)) and with two separate browser contexts ([web/e2e/two-windows.spec.ts](web/e2e/two-windows.spec.ts)). The suite last passed on 2026-12-20 (20 tests).
 
-Last full run on 2026-12-20, from a fresh clone, following this README:
+What each scenario shows:
 
 | Scenario | Strategy | Result |
 |---|---|---|
 | 1. Silent overwrite | `last-write-wins` | both saves 200, no error shown, Ana's change gone |
 | 2. ORM trap | `orm-version-column` | stale save 200, version 1 → 2 → 3; copying the client's version writes it backwards |
-| 3. App-level compare | `app-compare` | 409 when saving by hand; in the race, 82 lost writes with no delay, 216 with a 50 ms delay |
+| 3. App-level compare | `app-compare` | 409 when saving by hand; in the committed race runs, 47 to 111 lost writes with no delay, 242 with a 50 ms delay |
 | 4. Conditional UPDATE | `conditional-409` | stale save 409 with the current ticket; one request until Ben chooses; keep mine, take theirs and compare all end in the right state |
 | 5. ETag across origins | `etag-412` | stale 412, missing 428, weak ETag refused, no CORS error |
 | 6. Refetch trap | `conditional-409` + trap | trap on: stale save 200, Ana's change lost; trap off: 409 |
@@ -89,9 +91,9 @@ Last full run on 2026-12-20, from a fresh clone, following this README:
 
 Ana assigns ticket 1 to herself and saves. Ben, whose form was loaded before her save, raises the priority and saves.
 
-Both windows say "Saved". The ticket now has Ben's priority and **no assignee**: Ana's change has been overwritten, and nothing on screen says so.
+Both browsers say "Saved". The ticket now has Ben's priority and **no assignee**: Ana's change has been overwritten, and neither browser says so. Only the views below the browsers show it: the server strip marks the assignee as changed ("was: Ana"), the timeline marks Ben's save as "Saved, overwrote a change", and the verdict reads "A change was lost, silently".
 
-![Ben's window after his save: "Saved. The ticket is now at version 3", priority urgent, no assignee](docs/screenshots/02-silent-overwrite.png)
+![Split view after both saves with last-write-wins: both browsers say "Saved", the server holds version 3 with no assignee ("was: Ana"), the verdict says a change was lost, and the timeline marks Ben's save as an overwrite](docs/screenshots/02-silent-overwrite.png)
 
 ### 2. The ORM trap (`orm-version-column`)
 
@@ -121,7 +123,7 @@ RETURNING *
 
 The check and the write are one statement. PostgreSQL locks the row for the update. Under Read Committed, an update waiting on that lock re-checks its `WHERE` against the newly committed row, so it matches nothing once the first save has bumped the version. When no row matches, the API looks the ticket up again: if it's gone, the answer is 404; if not, it's **409 with the current ticket**.
 
-In the browser, Ben keeps everything he typed, sees what changed, and decides:
+In Ben's browser, he keeps everything he typed, sees what changed, and decides:
 
 - **Keep mine** reapplies only the fields Ben changed on top of the current version, with one more save. Both changes survive.
 - **Take theirs** drops Ben's changes without saving.
@@ -129,7 +131,7 @@ In the browser, Ben keeps everything he typed, sees what changed, and decides:
 
 The refused save is never retried automatically. The message is in a live region, focus moves to it, and the choices work from the keyboard.
 
-![Conflict view: "Someone else saved this ticket first", refused (409), with Keep mine, Take theirs and the comparison of Priority and Assignee](docs/screenshots/03-conflict-view.png)
+![Ben's browser with the conflict view: "Someone else saved this ticket first", refused (409), with Keep mine, Take theirs and the comparison of Priority and Assignee](docs/screenshots/03-conflict-view.png)
 
 ### 5. ETag and If-Match across origins (`etag-412`)
 
@@ -147,12 +149,14 @@ TanStack Query refetches a query when the window regains focus. That's a useful 
 
 Turn on **Refetch trap**, with the correct `conditional-409` strategy:
 
-- **Trap on:** Ana saves; Ben comes back to his window and the ticket refetches; Ben saves. His request carries version 2, passes the server's check, and returns 200. Ana's change is lost.
+- **Trap on:** Ana saves; Ben comes back to his tab and the ticket refetches; Ben saves. His request carries version 2, passes the server's check, and returns 200. Ana's change is lost, and the verdict says so.
 - **Trap off:** the same steps send version 1 from when the form opened, and Ben gets the conflict view.
+
+In the split view both browsers share one real window, so a window-focus refetch would refresh both at once. Each panel therefore has a **comes back to this tab** button that refetches only that person's browser; it is labelled as simulated. In two windows (`?user=Ana`, `?user=Ben`), switching back to Ben's window triggers TanStack Query's own refetch. The browser tests check that both give the same outcome.
 
 The form keeps its own copy of the version it started from, and shows when the server has moved on: "Form is based on version 1 · the server now has version 2".
 
-![Refetch trap on: the form warns that Save will send version 2 from the background refetch](docs/screenshots/04-refetch-trap.png)
+![Ben's browser with the refetch trap on, after "Ben comes back to this tab": the form is based on version 1, the server has version 2, and a warning says Save will send version 2 from the background refetch](docs/screenshots/04-refetch-trap.png)
 
 ## Race results
 
@@ -180,6 +184,10 @@ The correct strategies accept far fewer saves because they refuse every save bas
 
 Each run is a dated JSON file in [race/results/](race/results/), with its parameters and the isolation level. Numbers depend on the machine; the shape doesn't.
 
+The web app shows the same committed files at the bottom of the page: lost writes per strategy for the newest run without delay, and a table of every run. The files are bundled when the web image is built; nothing is measured in the browser.
+
+![Race results in the web app: lost writes per strategy as bars (360, 111, 375, 0, 0) and a table of every committed run](docs/screenshots/05-race-results.png)
+
 To run it yourself:
 
 ```bash
@@ -205,7 +213,7 @@ Both use the same conditional `UPDATE`, so neither loses writes. The full compar
 |---|---|
 | API tests (Jest + supertest, real PostgreSQL in a separate test database) | `docker compose --profile test run --rm api-test` |
 | Web unit tests (Vitest + React Testing Library) | `cd web && npm ci && npm test` |
-| Browser scenarios with two windows (Playwright; stack must be running) | `docker compose --profile e2e run --rm e2e` |
+| Browser scenarios in the split view and in two windows (Playwright; stack must be running) | `docker compose --profile e2e run --rm e2e` |
 | Race (k6) | `node race/run.mjs` |
 
 The API tests run in a Node 26 container, so they don't depend on your local Node. NestJS 12 is published as ES modules only, and Jest loads it with `--experimental-vm-modules`; on Node 22 the tests could not load it.
@@ -225,8 +233,9 @@ api/                  NestJS 12, TypeORM 1.1, PostgreSQL 19
   src/records/        ticket entity, seed data, controller, PUT body parsing
   src/strategies/     one provider per strategy behind a SaveStrategy interface
   test/               API tests against real PostgreSQL
-web/                  React 19, Vite 8, TanStack Query 5
-  src/                ticket list, edit form, conflict view, pickers
+web/                  React 19, Vite 8, TanStack Query 5, shadcn/ui with Tailwind CSS 4
+  src/                split view (one query client per browser), edit form, conflict view,
+                      strategy card, server strip, timeline, verdict, race results
   e2e/                Playwright scenarios (and the screenshot script)
 race/                 k6 script, runner, CI gate, dated results
 docs/                 decision note, screenshots
@@ -248,7 +257,8 @@ The API:
 
 - **Demo only.** There's no authentication, and `POST /admin/reset` can be called by anyone who can reach the API. The database credentials are local defaults.
 - **One table, whole-record versions.** A conflict on any field refuses the whole save, even if the two people changed different fields. Per-field merging and JSON Patch `test` operations are out of scope.
-- **The window refocus is simulated in the browser tests.** Playwright pages never lose focus, so the tests send the `visibilitychange` event that TanStack Query listens for.
+- **The window refocus is simulated in two places.** In the split view, "comes back to this tab" refetches one browser's queries directly. In the browser tests with two windows, Playwright pages never lose focus, so the tests send the `visibilitychange` event that TanStack Query listens for.
+- **The timeline and verdict are part of the split view.** In two-window mode each window shows the ticket list and its own form only.
 - **The ORM findings are version-specific.** They were measured on TypeORM 1.1.4; a later release could change `save()`.
 - **Race numbers depend on the machine** (CPU, Docker Desktop). The zero-loss result for the correct strategies doesn't.
 - **The PostgreSQL port is 55432**, not 5432, to avoid clashing with a local PostgreSQL. Change it with `DB_HOST_PORT`.

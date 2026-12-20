@@ -28,7 +28,7 @@ jobs:
       - name: API tests (real PostgreSQL)
         run: docker compose --profile test run --rm api-test
 
-      - name: Browser scenarios (two windows)
+      - name: Browser scenarios (split view and two windows)
         run: docker compose --profile e2e run --rm e2e
 
       - name: Race every strategy and gate on lost writes
