@@ -73,6 +73,18 @@ The web app and the API run on different origins on purpose, so the browser appl
 
 Every scenario below is also an automated browser test with two separate browser contexts: [web/e2e/two-windows.spec.ts](web/e2e/two-windows.spec.ts).
 
+Last full run on 2026-12-20, from a fresh clone, following this README:
+
+| Scenario | Strategy | Result |
+|---|---|---|
+| 1. Silent overwrite | `last-write-wins` | both saves 200, no error shown, Ana's change gone |
+| 2. ORM trap | `orm-version-column` | stale save 200, version 1 → 2 → 3; copying the client's version writes it backwards |
+| 3. App-level compare | `app-compare` | 409 when saving by hand; in the race, 82 lost writes with no delay, 216 with a 50 ms delay |
+| 4. Conditional UPDATE | `conditional-409` | stale save 409 with the current ticket; one request until Ben chooses; keep mine, take theirs and compare all end in the right state |
+| 5. ETag across origins | `etag-412` | stale 412, missing 428, weak ETag refused, no CORS error |
+| 6. Refetch trap | `conditional-409` + trap | trap on: stale save 200, Ana's change lost; trap off: 409 |
+| Race, 400 saves each | all five | 0 lost for `conditional-409` and `etag-412` (see [Race results](#race-results)) |
+
 ### 1. The silent overwrite (`last-write-wins`)
 
 Ana assigns ticket 1 to herself and saves. Ben, whose form was loaded before her save, raises the priority and saves.
@@ -154,7 +166,7 @@ How lost writes are counted:
 
 Measured on 2026-12-20 on a local Docker Desktop machine, with 20 writers, 400 save attempts per strategy, no delay, and PostgreSQL at `read committed`:
 
-| Strategy | Run 1 (08:20 UTC) accepted / lost | Run 2 (08:20 UTC) accepted / lost | Run 3 (08:23 UTC) accepted / lost |
+| Strategy | Run 1 (2026-12-20 08:20 UTC) accepted / lost | Run 2 (2026-12-20 08:20 UTC) accepted / lost | Run 3 (2026-12-20 08:23 UTC) accepted / lost |
 |---|---|---|---|
 | `last-write-wins` | 400 / **361** | 400 / **360** | 400 / **360** |
 | `app-compare` | 74 / **47** | 121 / **100** | 132 / **111** |
