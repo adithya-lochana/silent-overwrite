@@ -14,8 +14,9 @@ function renderApp() {
   );
 }
 
-describe('App skeleton', () => {
+describe("a person's own window (?user=)", () => {
   it('lists tickets from the API with their version', async () => {
+    window.history.replaceState(null, '', '/?user=Ana');
     stubFetch((url) =>
       url.pathname === '/strategies'
         ? { body: strategies }
@@ -42,28 +43,30 @@ describe('App skeleton', () => {
     expect(window.location.search).toContain('strategy=last-write-wins');
   });
 
-  it('takes user and strategy from the address bar and keeps them there', async () => {
+  it('takes the person and strategy from the address bar, with no way to switch person', async () => {
     window.history.replaceState(null, '', '/?user=Ben&strategy=last-write-wins');
     stubFetch((url) => (url.pathname === '/strategies' ? { body: strategies } : { body: [] }));
     renderApp();
 
     const option = await screen.findByRole('radio', { name: 'last-write-wins' });
-    expect(screen.getByLabelText(/editing as/i)).toHaveValue('Ben');
     expect(option).toBeChecked();
-
-    await userEvent.selectOptions(screen.getByLabelText(/editing as/i), 'Ana');
-    expect(window.location.search).toContain('user=Ana');
+    expect(screen.getByTestId('person-badge')).toHaveTextContent('You are Ben');
+    expect(screen.queryByLabelText(/editing as/i)).not.toBeInTheDocument();
+    expect(window.location.search).toContain('user=Ben');
   });
 
   it('resets the tickets', async () => {
+    window.history.replaceState(null, '', '/?user=Ana');
     let resetCalls = 0;
+    let stored = [ticket({ assignee: 'Ana', version: 7 })];
     stubFetch((url, init) => {
       if (url.pathname === '/strategies') return { body: strategies };
       if (url.pathname === '/admin/reset' && init?.method === 'POST') {
         resetCalls++;
-        return { body: [ticket()] };
+        stored = [ticket()];
+        return { body: stored };
       }
-      return { body: [ticket({ assignee: 'Ana', version: 7 })] };
+      return { body: stored };
     });
     renderApp();
     await screen.findByText('Ana');
@@ -75,6 +78,7 @@ describe('App skeleton', () => {
   });
 
   it('says so when the API cannot be reached', async () => {
+    window.history.replaceState(null, '', '/?user=Ana');
     stubFetch(() => ({ status: 500, body: { message: 'down' } }));
     renderApp();
 

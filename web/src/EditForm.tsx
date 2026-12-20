@@ -8,16 +8,11 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError, getTicket, LoadedTicket, saveTicket, Ticket, TicketFields } from './api';
-import { ConflictView, differingFields } from './ConflictView';
+import { ConflictView, differingFields, fieldsOf } from './ConflictView';
 import type { User } from './settings';
 
 const STATUSES = ['open', 'in-progress', 'closed'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
-
-function fieldsOf(ticket: Ticket): TicketFields {
-  const { title, description, status, priority, assignee } = ticket;
-  return { title, description, status, priority, assignee };
-}
 
 /** The base for a form that starts from the server's current ticket. */
 function baseFrom(current: Ticket): LoadedTicket {
@@ -43,6 +38,8 @@ interface EditFormProps {
    */
   refetchTrap?: boolean;
   onClose: () => void;
+  /** Told the version the form is based on, whenever it changes. */
+  onBaseVersion?: (version: number) => void;
 }
 
 interface SaveCall {
@@ -56,7 +53,7 @@ interface SaveCall {
  * resolves a conflict. The live query below keeps refetching (for example when
  * the window regains focus), but its newer version never leaks into the save.
  */
-export function EditForm({ ticketId, strategy, user, refetchTrap = false, onClose }: EditFormProps) {
+export function EditForm({ ticketId, strategy, user, refetchTrap = false, onClose, onBaseVersion }: EditFormProps) {
   const queryClient = useQueryClient();
   const headingId = useId();
 
@@ -75,6 +72,11 @@ export function EditForm({ ticketId, strategy, user, refetchTrap = false, onClos
       setDraft(fieldsOf(live.data.ticket));
     }
   }, [base, live.data, live.isFetchedAfterMount]);
+
+  const baseVersion = base?.ticket.version;
+  useEffect(() => {
+    if (baseVersion !== undefined) onBaseVersion?.(baseVersion);
+  }, [baseVersion, onBaseVersion]);
 
   // Mutations are not retried (TanStack Query's default, kept): a refused save
   // waits for the user's choice in the conflict view.

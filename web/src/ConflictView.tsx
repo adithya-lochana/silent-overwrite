@@ -12,6 +12,12 @@ export const FIELDS: Array<{ key: keyof TicketFields; label: string }> = [
   { key: 'assignee', label: 'Assignee' },
 ];
 
+/** The editable fields of a ticket. */
+export function fieldsOf(ticket: Ticket): TicketFields {
+  const { title, description, status, priority, assignee } = ticket;
+  return { title, description, status, priority, assignee };
+}
+
 /** Fields whose values differ between a and b. */
 export function differingFields(a: TicketFields, b: TicketFields): Array<keyof TicketFields> {
   return FIELDS.map((f) => f.key).filter((key) => a[key] !== b[key]);

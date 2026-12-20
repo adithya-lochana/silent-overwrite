@@ -1,0 +1,113 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ExternalLink } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { EditForm } from './EditForm';
+import type { User } from './settings';
+
+const BAR: Record<User, string> = {
+  Ana: 'bg-sky-50 border-sky-200',
+  Ben: 'bg-violet-50 border-violet-200',
+};
+
+interface PersonPanelProps {
+  person: User;
+  ticketId: number;
+  strategy: string;
+  refetchTrap: boolean;
+  /** The version stored on the server, to show when this browser is behind. */
+  storedVersion?: number;
+  /** Address of this person's own window. */
+  ownWindowHref: string;
+  /** Called when a save from this panel has an answer (success or error). */
+  onSaveSettled: () => void;
+}
+
+/**
+ * One person's browser. It has its own QueryClient, so it caches and refetches
+ * on its own, like a separate browser: another person's save does not reach it.
+ *
+ * Both panels live in one window, so a window-focus refetch would refresh both at
+ * once. That is switched off here; refreshing one person's view is a separate step.
+ */
+export function PersonPanel(props: PersonPanelProps) {
+  const { person, ticketId, strategy, refetchTrap, storedVersion, ownWindowHref, onSaveSettled } = props;
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }),
+  );
+  const [editing, setEditing] = useState(false);
+  const [held, setHeld] = useState<number | null>(null);
+
+  useEffect(
+    () =>
+      client.getMutationCache().subscribe((event) => {
+        if (event.type === 'updated' && (event.action.type === 'success' || event.action.type === 'error')) {
+          onSaveSettled();
+        }
+      }),
+    [client, onSaveSettled],
+  );
+
+  const behind = held !== null && storedVersion !== undefined && storedVersion > held;
+
+  return (
+    <section
+      aria-label={`${person}'s browser`}
+      className="flex flex-col overflow-hidden rounded-xl border bg-background shadow-sm"
+    >
+      <div className={`flex flex-wrap items-center gap-2 border-b px-3 py-2 ${BAR[person]}`}>
+        <span aria-hidden="true" className="flex gap-1">
+          <span className="size-2.5 rounded-full bg-red-300" />
+          <span className="size-2.5 rounded-full bg-amber-300" />
+          <span className="size-2.5 rounded-full bg-emerald-300" />
+        </span>
+        <span className="text-sm font-semibold">{person}'s browser</span>
+        {held !== null && (
+          <Badge variant="secondary" data-testid="holds-version">
+            holds version {held}
+          </Badge>
+        )}
+        {behind && (
+          <Badge variant="outline" className="border-amber-500 bg-amber-50 text-amber-800">
+            behind the server (version {storedVersion})
+          </Badge>
+        )}
+        <a
+          href={ownWindowHref}
+          target="_blank"
+          rel="noopener"
+          className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
+        >
+          Open in own window
+          <ExternalLink className="size-3" aria-hidden="true" />
+        </a>
+      </div>
+
+      <QueryClientProvider client={client}>
+        <div className="flex-1 p-4">
+          {editing ? (
+            <EditForm
+              ticketId={ticketId}
+              strategy={strategy}
+              user={person}
+              refetchTrap={refetchTrap}
+              onBaseVersion={setHeld}
+              onClose={() => {
+                setEditing(false);
+                setHeld(null);
+              }}
+            />
+          ) : (
+            <div className="flex h-full flex-col items-start justify-center gap-3 py-6 text-sm text-muted-foreground">
+              <p>{person} has not opened ticket {ticketId} yet.</p>
+              <Button onClick={() => setEditing(true)}>
+                Open ticket {ticketId} as {person}
+              </Button>
+            </div>
+          )}
+        </div>
+      </QueryClientProvider>
+    </section>
+  );
+}
