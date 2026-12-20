@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Ticket } from './api';
 import { App } from './App';
+import type { TimelineEntry } from './timeline';
+import { verdictFor } from './verdict';
 import { strategies, stubFetch, ticket } from './test/fake-api';
 
 /** One stored ticket; each save follows the rule of the strategy in the URL. */
@@ -129,3 +131,68 @@ describe('timeline', () => {
     expect(third).toHaveTextContent('Ben saved: sent version 2 → 200. The ticket is now at version 3.');
   });
 });
+
+const verdict = () => screen.getByRole('region', { name: 'Verdict' });
+
+describe('verdict, read from the stored ticket', () => {
+  it('waits until both people have saved', () => {
+    server();
+    renderAt('strategy=last-write-wins');
+    expect(verdict()).toHaveAttribute('data-verdict', 'waiting');
+  });
+
+  it.each(['last-write-wins', 'orm-version-column'])('%s: a change was lost, silently', async (strategy) => {
+    server();
+    renderAt(`strategy=${strategy}`);
+    await story();
+
+    await within(browserOf('Ben')).findByText(/now at version 3/);
+    await waitForVerdict('lost');
+    expect(verdict()).toHaveTextContent(
+      'Ana saved assignee "Ana"; the server now has empty. Ben\'s save got 200 and nobody saw an error.',
+    );
+  });
+
+  it.each([
+    ['conditional-409', 409],
+    ['etag-412', 412],
+  ])('%s: no change was lost', async (strategy, status) => {
+    server();
+    renderAt(`strategy=${strategy}`);
+    await story();
+
+    await within(browserOf('Ben')).findByRole('heading', { name: /someone else saved/i });
+    await waitForVerdict('protected');
+    expect(verdict()).toHaveTextContent('Ana\'s assignee ("Ana") is stored.');
+    expect(verdict()).toHaveTextContent(`Ben's stale save was refused (${status})`);
+  });
+
+  it('refetch trap on: lost; off: protected', async () => {
+    server();
+    renderAt('strategy=conditional-409&trap=on');
+    await story({ benComesBack: true });
+    await within(browserOf('Ben')).findByText(/now at version 3/);
+    await waitForVerdict('lost');
+
+    cleanup();
+    server();
+    renderAt('strategy=conditional-409');
+    await story({ benComesBack: true });
+    await within(browserOf('Ben')).findByRole('heading', { name: /someone else saved/i });
+    await waitForVerdict('protected');
+  });
+
+  it('follows the stored ticket, not the strategy or the timeline alone', () => {
+    const entries: TimelineEntry[] = [
+      { id: 1, person: 'Ana', outcome: 'saved', versionSent: 1, status: 200, versionAfter: 2, changes: { assignee: 'Ana' } },
+      { id: 2, person: 'Ben', outcome: 'overwrote', versionSent: 1, status: 200, versionAfter: 3, overwrote: { person: 'Ana', fields: ['assignee'] } },
+    ];
+    expect(verdictFor(entries, ticket({ assignee: '', version: 3 })).kind).toBe('lost');
+    // Same saves, but the server still holds Ana's value: nothing was lost.
+    expect(verdictFor(entries, ticket({ assignee: 'Ana', version: 3 })).kind).toBe('protected');
+  });
+});
+
+async function waitForVerdict(kind: string) {
+  await waitFor(() => expect(verdict()).toHaveAttribute('data-verdict', kind));
+}

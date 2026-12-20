@@ -17,6 +17,7 @@ import { ServerStrip } from './ServerStrip';
 import { StrategyCard } from './StrategyCard';
 import { TimelineProvider } from './timeline';
 import { TimelineView } from './TimelineView';
+import { VerdictView } from './VerdictView';
 import { ownWindowHref, readSettings, Settings, User, USERS, writeSettings } from './settings';
 
 export function App() {
@@ -191,6 +192,7 @@ function SplitView({ settings, resetCount }: { settings: Settings; resetCount: n
         </div>
 
         <ServerStrip key={panelKey} ticketId={ticketId} />
+        <VerdictView ticketId={ticketId} />
         <TimelineView />
       </TimelineProvider>
     </section>

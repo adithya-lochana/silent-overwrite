@@ -35,6 +35,7 @@ async function anaSavesFirst(page: Page, query: string) {
   return { ana, ben };
 }
 
+const verdictOf = (page: Page) => page.getByRole('region', { name: 'Verdict' });
 const timelineEntries = (page: Page) => page.getByRole('region', { name: 'Timeline' }).getByRole('listitem');
 
 test("split view, last-write-wins: the timeline marks Ben's save as overwriting Ana's change", async ({ page, request }) => {
@@ -49,6 +50,8 @@ test("split view, last-write-wins: the timeline marks Ben's save as overwriting 
   await expect(entries.nth(0)).toContainText('Ana saved: sent version 1 → 200');
   await expect(entries.nth(1)).toHaveAttribute('data-outcome', 'overwrote');
   await expect(entries.nth(1)).toContainText("It overwrote Ana's change to assignee.");
+  await expect(verdictOf(page)).toHaveAttribute('data-verdict', 'lost');
+  await expect(verdictOf(page)).toContainText('the server now has empty');
   expect(await storedTicket(request)).toMatchObject({ version: 3, assignee: '', priority: 'urgent' });
 });
 
@@ -64,6 +67,7 @@ test('split view: Ben gets the conflict view in his own browser and keeps both c
   await ben.getByRole('button', { name: 'Keep mine' }).click();
   await expect(ben.getByRole('status')).toContainText('version 3');
   await expect(timelineEntries(page).nth(2)).toHaveAttribute('data-outcome', 'saved');
+  await expect(verdictOf(page)).toHaveAttribute('data-verdict', 'protected');
   expect(await storedTicket(request)).toMatchObject({ version: 3, assignee: 'Ana', priority: 'urgent' });
 });
 
@@ -88,6 +92,7 @@ test.describe('split view: the refetch trap with "Ben comes back to this tab" (c
     expect(benPut().version).toBe(2);
     expect(await storedTicket(request)).toMatchObject({ priority: 'urgent', assignee: '' });
     await expect(page.getByText('was: Ana')).toBeVisible();
+    await expect(verdictOf(page)).toHaveAttribute('data-verdict', 'lost');
   });
 
   test("trap off: the same steps give a conflict, and Ana's change is kept", async ({ page, request }) => {
@@ -96,5 +101,6 @@ test.describe('split view: the refetch trap with "Ben comes back to this tab" (c
     await expect(ben.getByRole('heading', { name: /someone else saved/i })).toBeVisible();
     expect(benPut().version).toBe(1);
     expect(await storedTicket(request)).toMatchObject({ assignee: 'Ana', priority: 'high' });
+    await expect(verdictOf(page)).toHaveAttribute('data-verdict', 'protected');
   });
 });

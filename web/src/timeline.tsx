@@ -18,6 +18,8 @@ export interface TimelineEntry {
   versionAfter?: number;
   /** For an overwrite: whose change, and which fields. */
   overwrote?: { person: User; fields: string[] };
+  /** For an accepted save: the fields this person changed, with the values saved. */
+  changes?: Partial<TicketFields>;
 }
 
 /** A save as a browser reports it. */
@@ -84,11 +86,8 @@ export function TimelineProvider({ children }: { children: ReactNode }) {
       }
 
       const changed = differingFields(report.fields, fieldsOf(report.base));
-      accepted.current.push({
-        person: report.person,
-        version: saved.version,
-        changes: Object.fromEntries(changed.map((key) => [key, saved[key]])),
-      });
+      const changes: Partial<TicketFields> = Object.fromEntries(changed.map((key) => [key, saved[key]]));
+      accepted.current.push({ person: report.person, version: saved.version, changes });
       add({
         person: report.person,
         outcome: overwrote ? 'overwrote' : 'saved',
@@ -97,6 +96,7 @@ export function TimelineProvider({ children }: { children: ReactNode }) {
         status: report.status,
         versionAfter: saved.version,
         overwrote,
+        changes,
       });
     },
     [add],
