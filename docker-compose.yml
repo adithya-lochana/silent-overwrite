@@ -35,7 +35,11 @@ services:
   # The web app, served as static files. It runs on a different origin from
   # the API (5173 vs 3000), so the browser applies CORS to every call.
   web:
-    build: ./web
+    build:
+      context: ./web
+      # The race results view bundles the committed result files.
+      additional_contexts:
+        race-results: ./race/results
     ports:
       - "127.0.0.1:5173:80"
     depends_on:

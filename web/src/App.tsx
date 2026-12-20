@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { getTicket, listStrategies, listTickets, resetTickets } from './api';
 import { EditForm } from './EditForm';
 import { PersonPanel } from './PersonPanel';
+import { RaceResults } from './RaceResults';
 import { ServerStrip } from './ServerStrip';
 import { StrategyCard } from './StrategyCard';
 import { TimelineProvider } from './timeline';
@@ -125,6 +126,8 @@ export function App() {
         ) : (
           <SplitView resetCount={resetCount} settings={settings} />
         )}
+
+        {!settings.user && <RaceResults />}
       </main>
     </div>
   );
