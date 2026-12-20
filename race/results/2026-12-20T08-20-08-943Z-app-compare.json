@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-20T08:20:08.943Z",
+  "strategy": "app-compare",
+  "parameters": {
+    "writers": 20,
+    "iterations": 400,
+    "delayMs": 0
+  },
+  "attempted": 400,
+  "accepted": 74,
+  "refused": 326,
+  "failed": 0,
+  "lost": 47,
+  "durationMs": 828,
+  "transactionIsolation": "read committed"
+}

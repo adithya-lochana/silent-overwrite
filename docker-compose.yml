@@ -23,6 +23,9 @@ services:
       DB_PASSWORD: demo
       DB_NAME: silent_overwrite
       PORT: "3000"
+      # Widens app-compare's race window on purpose; 0 means no delay.
+      # Set for a race run by race/run.mjs; any result made with it records it.
+      APP_COMPARE_DELAY_MS: ${DELAY_MS:-0}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -48,6 +51,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Race: concurrent writers against one strategy. Use race/run.mjs, or:
+  # STRATEGY=app-compare docker compose --profile race run --rm race
+  race:
+    profiles: ["race"]
+    image: grafana/k6:2.4.0
+    volumes:
+      - ./race:/race
+    environment:
+      BASE_URL: http://api:3000
+      STRATEGY: ${STRATEGY:-last-write-wins}
+      WRITERS: ${WRITERS:-20}
+      ITERATIONS: ${ITERATIONS:-400}
+      DELAY_MS: ${DELAY_MS:-0}
+    command: ["run", "--quiet", "/race/race.js"]
+    depends_on:
+      api:
+        condition: service_started
 
 volumes:
   api-test-modules:

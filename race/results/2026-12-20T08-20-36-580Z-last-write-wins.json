@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-20T08:20:36.580Z",
+  "strategy": "last-write-wins",
+  "parameters": {
+    "writers": 20,
+    "iterations": 400,
+    "delayMs": 0
+  },
+  "attempted": 400,
+  "accepted": 400,
+  "refused": 0,
+  "failed": 0,
+  "lost": 360,
+  "durationMs": 978,
+  "transactionIsolation": "read committed"
+}
