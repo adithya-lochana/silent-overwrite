@@ -14,6 +14,7 @@ import { getTicket, listStrategies, listTickets, resetTickets } from './api';
 import { EditForm } from './EditForm';
 import { PersonPanel } from './PersonPanel';
 import { ServerStrip } from './ServerStrip';
+import { StrategyCard } from './StrategyCard';
 import { ownWindowHref, readSettings, Settings, User, USERS, writeSettings } from './settings';
 
 export function App() {
@@ -101,6 +102,8 @@ export function App() {
                 );
               })}
             </RadioGroup>
+
+            <StrategyCard name={settings.strategy} />
 
             <div className="flex items-center gap-2">
               <Switch
