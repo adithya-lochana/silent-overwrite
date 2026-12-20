@@ -49,6 +49,10 @@ test("split view, last-write-wins: the timeline marks Ben's save as overwriting 
   await expect(entries.nth(0)).toHaveAttribute('data-outcome', 'saved');
   await expect(entries.nth(0)).toContainText('Ana saved: sent version 1 → 200');
   await expect(entries.nth(1)).toHaveAttribute('data-outcome', 'overwrote');
+  // The outcome is written out, not shown by colour alone.
+  await expect(entries.nth(1)).toContainText('Ben');
+  await expect(entries.nth(1)).toContainText('Saved, overwrote a change');
+  await expect(entries.nth(1)).toContainText('Ben saved: sent version 1 → 200, with no error.');
   await expect(entries.nth(1)).toContainText("It overwrote Ana's change to assignee.");
   await expect(verdictOf(page)).toHaveAttribute('data-verdict', 'lost');
   await expect(verdictOf(page)).toContainText('the server now has empty');
@@ -62,6 +66,7 @@ test('split view: Ben gets the conflict view in his own browser and keeps both c
   await expect(ben.getByRole('heading', { name: /someone else saved/i })).toBeVisible();
   await expect(ana.getByRole('heading', { name: /someone else saved/i })).toHaveCount(0);
   await expect(timelineEntries(page).nth(1)).toHaveAttribute('data-outcome', 'refused');
+  await expect(timelineEntries(page).nth(1)).toContainText('Refused');
   await expect(timelineEntries(page).nth(1)).toContainText('Ben saved: sent version 1 → 409');
 
   await ben.getByRole('button', { name: 'Keep mine' }).click();
@@ -103,4 +108,35 @@ test.describe('split view: the refetch trap with "Ben comes back to this tab" (c
     expect(await storedTicket(request)).toMatchObject({ assignee: 'Ana', priority: 'high' });
     await expect(verdictOf(page)).toHaveAttribute('data-verdict', 'protected');
   });
+});
+
+test("split view: a save in one browser does not change the other browser's form", async ({ page }) => {
+  const { ben } = await anaSavesFirst(page, 'strategy=conditional-409');
+
+  // The server and Ana's browser are at version 2 with Ana's assignee; Ben's form is unchanged.
+  await expect(page.getByTestId('stored-version')).toHaveText('version 2');
+  await expect(ben.getByLabel('Assignee')).toHaveValue('');
+  await expect(ben.getByLabel('Priority')).toHaveValue('urgent');
+  await expect(ben.getByTestId('holds-version')).toHaveText('holds version 1');
+});
+
+test.describe('strategy card: what each strategy runs and whether it protects saves', () => {
+  const cases = [
+    ['last-write-wins', 'Does not protect saves', 'WHERE id = :id'],
+    ['app-compare', 'Does not protect saves', 'SELECT * FROM ticket WHERE id = :id'],
+    ['orm-version-column', 'Does not protect saves', 'WHERE id = :id'],
+    ['conditional-409', 'Protects saves', 'WHERE id = :id AND version = :expected'],
+    ['etag-412', 'Protects saves', 'WHERE id = :id AND version = :expected'],
+  ] as const;
+
+  for (const [name, protects, where] of cases) {
+    test(name, async ({ page }) => {
+      await page.goto('/?strategy=last-write-wins');
+      await page.getByRole('radio', { name }).click();
+      const card = page.getByRole('region', { name: `How ${name} saves` });
+      await expect(card.getByTestId('protects-label')).toHaveText(protects);
+      await expect(card.locator('pre')).toContainText(where);
+      await expect(page).toHaveURL(new RegExp(`strategy=${name}`));
+    });
+  }
 });
