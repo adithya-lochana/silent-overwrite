@@ -17,3 +17,6 @@ export function databaseOptions(): TypeOrmModuleOptions {
 }
 
 export const port = Number(process.env.PORT ?? 3000);
+
+/** The web app's origin, allowed by CORS. */
+export const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:5173';
