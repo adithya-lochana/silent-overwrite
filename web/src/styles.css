@@ -1,0 +1,75 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.4;
+  color: #1d2125;
+  background: #f6f7f9;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 3rem;
+}
+
+h1 {
+  font-size: 1.25rem;
+  margin: 0 auto 0 0;
+}
+
+h2 {
+  font-size: 1.05rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #d5d9de;
+}
+
+.strategy-note {
+  color: #4b5563;
+  font-size: 0.9rem;
+}
+
+select,
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid #9aa3ad;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid #e5e7eb;
+}

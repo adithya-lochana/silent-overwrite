@@ -32,6 +32,15 @@ services:
       db:
         condition: service_healthy
 
+  # The web app, served as static files. It runs on a different origin from
+  # the API (5173 vs 3000), so the browser applies CORS to every call.
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - api
+
   # API tests against the same PostgreSQL, in their own database.
   # Run with: docker compose --profile test run --rm api-test
   api-test:
