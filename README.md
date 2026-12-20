@@ -192,7 +192,7 @@ Both use the same conditional `UPDATE`, so neither loses writes. The full compar
 | What | Command |
 |---|---|
 | API tests (Jest + supertest, real PostgreSQL in a separate test database) | `docker compose --profile test run --rm api-test` |
-| Web unit tests (Vitest + React Testing Library) | `cd web && npm install && npm test` |
+| Web unit tests (Vitest + React Testing Library) | `cd web && npm ci && npm test` |
 | Browser scenarios with two windows (Playwright; stack must be running) | `docker compose --profile e2e run --rm e2e` |
 | Race (k6) | `node race/run.mjs` |
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "HTTP API for the Silent Overwrite demo: one shared record, several save strategies.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
