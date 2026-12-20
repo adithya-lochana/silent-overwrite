@@ -71,17 +71,28 @@ const isolation = compose(
   { capture: true },
 );
 
+// On Linux and macOS, run k6 as the calling user: the k6 image's own user may
+// not be allowed to write into race/results (for example on a CI runner).
+const asUser = process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
+
 for (const strategy of strategies) {
   const started = Date.now();
-  compose(['--profile', 'race', 'run', '--rm', '-e', `STRATEGY=${strategy}`, 'race']);
+  compose(['--profile', 'race', 'run', '--rm', ...asUser, '-e', `STRATEGY=${strategy}`, 'race']);
 
-  // Add the isolation level to the result file this run wrote.
+  // Add the isolation level to the result file this run wrote. k6 exits 0 even
+  // when it cannot write the file, so a missing file is an error here.
+  let written = 0;
   for (const name of readdirSync(resultsDir)) {
     const file = join(resultsDir, name);
     if (!name.endsWith(`-${strategy}.json`) || statSync(file).mtimeMs < started) continue;
     const result = JSON.parse(readFileSync(file, 'utf8'));
     result.transactionIsolation = isolation;
     writeFileSync(file, JSON.stringify(result, null, 2) + '\n');
+    written++;
+  }
+  if (written === 0) {
+    console.error(`${strategy}: k6 wrote no result file to ${resultsDir}`);
+    process.exit(1);
   }
 }
 
