@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { listStrategies, listTickets, resetTickets } from './api';
+import { EditForm } from './EditForm';
 import { readSettings, Settings, USERS, User, writeSettings } from './settings';
 
 export function App() {
   const queryClient = useQueryClient();
   const [settings, setSettings] = useState<Settings>(() => readSettings());
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => writeSettings(settings), [settings]);
 
@@ -14,7 +16,11 @@ export function App() {
 
   const reset = useMutation({
     mutationFn: resetTickets,
-    onSuccess: (data) => queryClient.setQueryData(['tickets'], data),
+    onSuccess: (data) => {
+      setEditingId(null);
+      queryClient.setQueryData(['tickets'], data);
+      queryClient.removeQueries({ queryKey: ['ticket'] });
+    },
   });
 
   const activeStrategy = strategies.data?.find((s) => s.name === settings.strategy);
@@ -72,6 +78,7 @@ export function App() {
                 <th scope="col">Priority</th>
                 <th scope="col">Assignee</th>
                 <th scope="col">Version</th>
+                <th scope="col"><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -83,12 +90,28 @@ export function App() {
                   <td>{t.priority}</td>
                   <td>{t.assignee || '—'}</td>
                   <td>{t.version}</td>
+                  <td>
+                    <button type="button" onClick={() => setEditingId(t.id)} aria-label={`Edit ticket ${t.id}`}>
+                      Edit
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </section>
+
+      {editingId !== null && (
+        // A new key starts a new edit: the form captures the version again.
+        <EditForm
+          key={editingId}
+          ticketId={editingId}
+          strategy={settings.strategy}
+          user={settings.user}
+          onClose={() => setEditingId(null)}
+        />
+      )}
     </main>
   );
 }

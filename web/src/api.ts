@@ -46,3 +46,39 @@ export async function listStrategies(): Promise<Strategy[]> {
 export async function resetTickets(): Promise<Ticket[]> {
   return (await call<Ticket[]>('/admin/reset', { method: 'POST' })).data;
 }
+
+/** A ticket as loaded, with the ETag the server sent for it. */
+export interface LoadedTicket {
+  ticket: Ticket;
+  etag: string | null;
+}
+
+export async function getTicket(id: number): Promise<LoadedTicket> {
+  const { data, response } = await call<Ticket>(`/records/${id}`);
+  // Readable across origins only because the API exposes ETag (CORS).
+  return { ticket: data, etag: response.headers.get('ETag') };
+}
+
+export type TicketFields = Pick<Ticket, 'title' | 'description' | 'status' | 'priority' | 'assignee'>;
+
+export interface SaveInput {
+  id: number;
+  strategy: string;
+  fields: TicketFields;
+  /** The version the form is based on, sent in the body. */
+  version: number;
+  /** The ETag the form is based on, sent as If-Match for the ETag strategy. */
+  etag: string | null;
+}
+
+export async function saveTicket({ id, strategy, fields, version, etag }: SaveInput): Promise<LoadedTicket> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (strategy === 'etag-412' && etag) headers['If-Match'] = etag;
+
+  const { data, response } = await call<Ticket>(`/records/${id}?strategy=${encodeURIComponent(strategy)}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ ...fields, version }),
+  });
+  return { ticket: data, etag: response.headers.get('ETag') };
+}
