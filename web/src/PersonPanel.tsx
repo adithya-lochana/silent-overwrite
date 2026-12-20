@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,20 @@ export function PersonPanel(props: PersonPanelProps) {
   );
 
   const behind = held !== null && storedVersion !== undefined && storedVersion > held;
+  const [refreshing, setRefreshing] = useState(false);
+
+  /**
+   * What happens when a person switches back to their browser tab: TanStack Query
+   * refetches the data on the page in the background. Only this browser refetches.
+   */
+  const comeBack = async () => {
+    setRefreshing(true);
+    try {
+      await client.refetchQueries({ type: 'active' });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <section
@@ -87,17 +101,29 @@ export function PersonPanel(props: PersonPanelProps) {
       <QueryClientProvider client={client}>
         <div className="flex-1 p-4">
           {editing ? (
-            <EditForm
-              ticketId={ticketId}
-              strategy={strategy}
-              user={person}
-              refetchTrap={refetchTrap}
-              onBaseVersion={setHeld}
-              onClose={() => {
-                setEditing(false);
-                setHeld(null);
-              }}
-            />
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+                <Button size="sm" variant="secondary" onClick={comeBack} disabled={refreshing}>
+                  <RefreshCw aria-hidden="true" className={refreshing ? 'animate-spin' : undefined} />
+                  {person} comes back to this tab
+                </Button>
+                <span>
+                  Simulated: like switching back to a browser tab, the page refetches the ticket in the background.
+                  Only {person}'s browser refetches.
+                </span>
+              </div>
+              <EditForm
+                ticketId={ticketId}
+                strategy={strategy}
+                user={person}
+                refetchTrap={refetchTrap}
+                onBaseVersion={setHeld}
+                onClose={() => {
+                  setEditing(false);
+                  setHeld(null);
+                }}
+              />
+            </div>
           ) : (
             <div className="flex h-full flex-col items-start justify-center gap-3 py-6 text-sm text-muted-foreground">
               <p>{person} has not opened ticket {ticketId} yet.</p>
