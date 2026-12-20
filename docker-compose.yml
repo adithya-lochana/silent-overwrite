@@ -28,3 +28,26 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # API tests against the same PostgreSQL, in their own database.
+  # Run with: docker compose --profile test run --rm api-test
+  api-test:
+    profiles: ["test"]
+    image: node:26-alpine
+    working_dir: /app
+    volumes:
+      - ./api:/app
+      - api-test-modules:/app/node_modules
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: demo
+      DB_PASSWORD: demo
+      DB_NAME: silent_overwrite_test
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm test"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  api-test-modules:
