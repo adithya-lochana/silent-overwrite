@@ -1,2 +1,3 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normalize text files and keep LF line endings in the working tree,
+# so shell scripts and Dockerfiles work in Linux containers on any OS.
+* text=auto eol=lf
