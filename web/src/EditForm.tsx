@@ -44,7 +44,10 @@ interface EditFormProps {
 
 interface SaveCall {
   fields: TicketFields;
+  /** Where the version (and ETag) sent with the save comes from. */
   base: LoadedTicket;
+  /** The version the form's content was based on (differs from base only with the refetch trap). */
+  formVersion: number;
 }
 
 /**
@@ -111,7 +114,7 @@ export function EditForm({ ticketId, strategy, user, refetchTrap = false, onClos
     setNotice(null);
     // Trap on: whatever the background refetch last loaded. Trap off: the edit-start base.
     const versionSource = refetchTrap && live.data ? live.data : base;
-    save.mutate({ fields: draft, base: versionSource });
+    save.mutate({ fields: draft, base: versionSource, formVersion: base.ticket.version });
   };
 
   /** Reapply only the fields this user changed, on top of the current ticket. */
@@ -123,7 +126,7 @@ export function EditForm({ ticketId, strategy, user, refetchTrap = false, onClos
     setBase(newBase);
     setDraft(merged);
     setNotice(null);
-    save.mutate({ fields: merged, base: newBase });
+    save.mutate({ fields: merged, base: newBase, formVersion: current.version });
   };
 
   /** Drop this user's changes and continue from the current ticket. */

@@ -35,15 +35,35 @@ async function anaSavesFirst(page: Page, query: string) {
   return { ana, ben };
 }
 
+const timelineEntries = (page: Page) => page.getByRole('region', { name: 'Timeline' }).getByRole('listitem');
+
+test("split view, last-write-wins: the timeline marks Ben's save as overwriting Ana's change", async ({ page, request }) => {
+  const { ben } = await anaSavesFirst(page, 'strategy=last-write-wins');
+
+  await ben.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(ben.getByRole('status')).toContainText('version 3');
+
+  const entries = timelineEntries(page);
+  await expect(entries).toHaveCount(2);
+  await expect(entries.nth(0)).toHaveAttribute('data-outcome', 'saved');
+  await expect(entries.nth(0)).toContainText('Ana saved: sent version 1 → 200');
+  await expect(entries.nth(1)).toHaveAttribute('data-outcome', 'overwrote');
+  await expect(entries.nth(1)).toContainText("It overwrote Ana's change to assignee.");
+  expect(await storedTicket(request)).toMatchObject({ version: 3, assignee: '', priority: 'urgent' });
+});
+
 test('split view: Ben gets the conflict view in his own browser and keeps both changes', async ({ page, request }) => {
   const { ana, ben } = await anaSavesFirst(page, 'strategy=conditional-409');
 
   await ben.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(ben.getByRole('heading', { name: /someone else saved/i })).toBeVisible();
   await expect(ana.getByRole('heading', { name: /someone else saved/i })).toHaveCount(0);
+  await expect(timelineEntries(page).nth(1)).toHaveAttribute('data-outcome', 'refused');
+  await expect(timelineEntries(page).nth(1)).toContainText('Ben saved: sent version 1 → 409');
 
   await ben.getByRole('button', { name: 'Keep mine' }).click();
   await expect(ben.getByRole('status')).toContainText('version 3');
+  await expect(timelineEntries(page).nth(2)).toHaveAttribute('data-outcome', 'saved');
   expect(await storedTicket(request)).toMatchObject({ version: 3, assignee: 'Ana', priority: 'urgent' });
 });
 

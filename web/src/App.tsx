@@ -15,6 +15,8 @@ import { EditForm } from './EditForm';
 import { PersonPanel } from './PersonPanel';
 import { ServerStrip } from './ServerStrip';
 import { StrategyCard } from './StrategyCard';
+import { TimelineProvider } from './timeline';
+import { TimelineView } from './TimelineView';
 import { ownWindowHref, readSettings, Settings, User, USERS, writeSettings } from './settings';
 
 export function App() {
@@ -172,22 +174,25 @@ function SplitView({ settings, resetCount }: { settings: Settings; resetCount: n
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {USERS.map((person: User) => (
-          <PersonPanel
-            key={`${person}-${panelKey}`}
-            person={person}
-            ticketId={ticketId}
-            strategy={settings.strategy}
-            refetchTrap={settings.refetchTrap}
-            storedVersion={stored.data?.ticket.version}
-            ownWindowHref={ownWindowHref(person, settings)}
-            onSaveSettled={onSaveSettled}
-          />
-        ))}
-      </div>
+      <TimelineProvider key={panelKey}>
+        <div className="grid gap-4 md:grid-cols-2">
+          {USERS.map((person: User) => (
+            <PersonPanel
+              key={`${person}-${panelKey}`}
+              person={person}
+              ticketId={ticketId}
+              strategy={settings.strategy}
+              refetchTrap={settings.refetchTrap}
+              storedVersion={stored.data?.ticket.version}
+              ownWindowHref={ownWindowHref(person, settings)}
+              onSaveSettled={onSaveSettled}
+            />
+          ))}
+        </div>
 
-      <ServerStrip key={panelKey} ticketId={ticketId} />
+        <ServerStrip key={panelKey} ticketId={ticketId} />
+        <TimelineView />
+      </TimelineProvider>
     </section>
   );
 }

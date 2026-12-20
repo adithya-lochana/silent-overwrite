@@ -3,8 +3,10 @@ import { ExternalLink, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ApiError, LoadedTicket, TicketFields } from './api';
 import { EditForm } from './EditForm';
 import type { User } from './settings';
+import { useTimeline } from './timeline';
 
 const BAR: Record<User, string> = {
   Ana: 'bg-sky-50 border-sky-200',
@@ -38,15 +40,32 @@ export function PersonPanel(props: PersonPanelProps) {
   );
   const [editing, setEditing] = useState(false);
   const [held, setHeld] = useState<number | null>(null);
+  const timeline = useTimeline();
 
   useEffect(
     () =>
       client.getMutationCache().subscribe((event) => {
-        if (event.type === 'updated' && (event.action.type === 'success' || event.action.type === 'error')) {
-          onSaveSettled();
+        if (event.type !== 'updated') return;
+        const { mutation, action } = event;
+        if (action.type !== 'success' && action.type !== 'error') return;
+
+        const sent = mutation.state.variables as
+          | { fields: TicketFields; base: LoadedTicket; formVersion: number }
+          | undefined;
+        if (sent && timeline) {
+          const error = mutation.state.error;
+          timeline.reportSave({
+            person,
+            fields: sent.fields,
+            base: sent.base.ticket,
+            formVersion: sent.formVersion,
+            saved: action.type === 'success' ? (mutation.state.data as LoadedTicket).ticket : undefined,
+            status: action.type === 'success' ? 200 : error instanceof ApiError ? error.status : 0,
+          });
         }
+        onSaveSettled();
       }),
-    [client, onSaveSettled],
+    [client, onSaveSettled, person, timeline],
   );
 
   const behind = held !== null && storedVersion !== undefined && storedVersion > held;
@@ -60,6 +79,8 @@ export function PersonPanel(props: PersonPanelProps) {
     setRefreshing(true);
     try {
       await client.refetchQueries({ type: 'active' });
+      const loaded = client.getQueryData<LoadedTicket>(['ticket', ticketId]);
+      if (loaded) timeline?.reportRefetch(person, loaded.ticket.version);
     } finally {
       setRefreshing(false);
     }
